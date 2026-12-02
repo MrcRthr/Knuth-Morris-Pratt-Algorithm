@@ -13,13 +13,16 @@ const ASSET = {
 };
 // harry-standing.png is 1019×1465; the box keeps that ratio. Hand ≈ 58.9% / 56.7% of the image.
 // The clip hides the wand held in the photo, so only the aimable wand (wand.png) is shown.
-const HARRY = { w: 181, h: 260, top: 440, hx: 106, hy: 147,
+const HARRY = { w: 181, h: 260, hx: 106, hy: 147,
   clip: 'polygon(0 0,100% 0,100% 56.5%,59.3% 56.5%,59.3% 68%,100% 68%,100% 100%,0 100%)' };
 const WAND_LEN = 90;
 // wand-beam.png is 626×259: the star sits at (141,130) and the beam runs toward (626,25).
 const BEAM = { w: 626, h: 259, ox: 141, oy: 130, dx: 485, dy: -105 };
 
-const W = 1280, H = 720;
+// The stage is 1280×720 (landscape) or, on a phone held upright, 720×1280 (portrait).
+// Every scene has a `land` and a `port` layout; applyLayout copies the active one onto the scene.
+let PORTRAIT = false, SW = 1280, SH = 720;
+const applyLayout = sc => Object.assign(sc, PORTRAIT ? sc.port : sc.land);
 const stage = document.getElementById('stage');
 
 /* ---------- helpers ---------- */
@@ -51,7 +54,8 @@ const NO = (a, b) => `${a} ≠ ${b} &nbsp;<span class="bad">✗ mismatch</span>`
    ===================================================================== */
 const scene1 = {
   n: 0, text: 'ABABABC', pattern: 'ABABC', lps: [0, 0, 1, 2, 0],
-  x0: 120, pitch: 106, cell: 96, textY: 200, patY: 340, capY: 585, capW: 732,
+  land: { x0: 120, pitch: 106, cell: 96, textY: 200, patY: 340, capY: 585, capW: 732, table: [955, 160], labels: true },
+  port: { x0: 28, pitch: 84, cell: 76, textY: 230, patY: 360, capY: 560, capW: 664, table: [235, 660], labels: false },
   steps: [
     { cap: '<b class="ci">i</b> = text index &nbsp;·&nbsp; <b class="cj">j</b> = pattern index' },
     { i: 0, j: 0, t: 'c', p: 'c', cmp: 1, cap: OK('A') },
@@ -74,9 +78,11 @@ const scene1 = {
   ],
   build(root) {
     mk('div', 'title', root, 'KMP: find <b>ABABC</b> in <b>ABABABC</b>');
-    place(mk('div', 'rowlbl', root, 'text'), 16, this.textY + this.cell / 2 - 12);
-    place(mk('div', 'rowlbl', root, 'pattern'), 16, this.patY + this.cell / 2 - 12);
-    const box = buildTable(this, root, 955, 160);
+    if (this.labels) {
+      place(mk('div', 'rowlbl', root, 'text'), 16, this.textY + this.cell / 2 - 12);
+      place(mk('div', 'rowlbl', root, 'pattern'), 16, this.patY + this.cell / 2 - 12);
+    }
+    const box = buildTable(this, root, ...this.table);
     buildIter(this, box, 'With KMP', 'Without KMP', naiveSteps(this.text, this.pattern).at(-1).count);
   },
   update() {},
@@ -87,7 +93,11 @@ const scene1 = {
    ===================================================================== */
 const scene2 = {
   n: 1, text: 'AVAXAVADA', pattern: 'AVADA', lps: [0, 0, 1, 0, 1],
-  x0: 40, pitch: 88, cell: 80, textY: 150, patY: 270, capY: 8, capW: 784,
+  // shield = top-left of the barrier; Voldemort, the spell target and the shatter centre are placed relative to it
+  land: { x0: 40, pitch: 88, cell: 80, textY: 150, patY: 270, capY: 8, capW: 784,
+          table: [905, 22], harryTop: 440, harryMax: 600, shieldAt: [870, 380], castOff: [35, 155] },
+  port: { x0: 24, pitch: 68, cell: 60, textY: 170, patY: 280, capY: 14, capW: 672,
+          table: [24, 760], harryTop: 450, harryMax: 539, shieldAt: [330, 820], castOff: [170, 40] },
   steps: [
     { cap: 'Find the spell <b>AVADA</b> &nbsp;·&nbsp; <b class="ci">i</b> = text &nbsp;·&nbsp; <b class="cj">j</b> = pattern' },
     { i: 0, j: 0, t: 'c', p: 'c', beam: 'ok', cap: OK('A') },
@@ -118,19 +128,22 @@ const scene2 = {
   build(root) {
     root.style.backgroundImage = `url(${ASSET.background})`;
     mk('div', 'shade', root);
-    const box = buildTable(this, root, 905, 22, true);
+    const box = buildTable(this, root, ...this.table, true);
     buildIter(this, box, 'With KMP', 'Without KMP', naiveSteps(this.text, this.pattern).at(-1).count);
 
     // Voldemort inside the shield
-    this.vold = place(mk('img', 'vold', root), 995, 430, 131, 270);
+    const [sx, sy] = this.shieldAt;
+    this.vold = place(mk('img', 'vold', root), sx + 125, sy + 50, 131, 270);
     this.vold.src = ASSET.voldemort;
-    this.voldDown = place(mk('img', 'vold down', root), 985, 465, 150, 240);
+    this.voldDown = place(mk('img', 'vold down', root), sx + 115, sy + 85, 150, 240);
     this.voldDown.src = ASSET.voldemortDefeated;
-    this.shield = place(mk('div', 'shield', root), 870, 380, 380, 338);
+    this.shield = place(mk('div', 'shield', root), sx, sy, 380, 338);
     this.shield.style.backgroundImage = `url(${ASSET.shield})`;
+    this.castAt = { x: sx + this.castOff[0], y: sy + this.castOff[1] }; // where the final spell hits the barrier
+    this.shatterAt = { x: sx + 190, y: sy + 170 }; // centre of the barrier
 
     // Harry + wand + beam
-    this.harry = place(mk('img', 'harry', root), 0, HARRY.top, HARRY.w, HARRY.h);
+    this.harry = place(mk('img', 'harry', root), 0, this.harryTop, HARRY.w, HARRY.h);
     this.harry.src = ASSET.harry;
     this.harry.style.clipPath = HARRY.clip;
     this.wand = mk('div', 'wand', root, `<img class="tip-spark" src="${ASSET.spark}" alt="">`);
@@ -146,12 +159,12 @@ const scene2 = {
     const colC = n => x0 + n * pitch + cell / 2;
 
     // Harry walks with the text pointer i
-    const hl = Math.max(0, Math.min(600, colC(st.i) - HARRY.hx - 90));
+    const hl = Math.max(0, Math.min(this.harryMax, colC(st.i) - HARRY.hx - 90));
     this.harry.style.left = hl + 'px';
 
     // wand aims at the pattern letter being compared, or at the shield
-    const pv = { x: hl + HARRY.hx, y: HARRY.top + HARRY.hy };
-    const target = st.beam ? { x: colC(st.shift + st.j), y: patY + cell } : st.cast ? { x: 905, y: 535 } : null;
+    const pv = { x: hl + HARRY.hx, y: this.harryTop + HARRY.hy };
+    const target = st.beam ? { x: colC(st.shift + st.j), y: patY + cell } : st.cast ? this.castAt : null;
     const ang = target ? Math.atan2(target.y - pv.y, target.x - pv.x) : -1.05;
     place(this.wand, pv.x, pv.y - 4);
     this.wand.style.transform = `rotate(${ang}rad)`;
@@ -175,7 +188,7 @@ const scene2 = {
     }
 
     // floating A kept after the LPS fallback
-    const fx = hl + HARRY.hx + 80, fy = 455;
+    const fx = hl + HARRY.hx + 80, fy = this.harryTop + 15;
     if (fw && st.fx === 'dissolve') {
       const f = this.floatA;
       f.style.transition = 'none';
@@ -220,8 +233,8 @@ const scene2 = {
   },
   shatter() {
     restart(this.root, 'quake'); // screen shake on impact
-    const cx = 1060, cy = 550;
-    const sp = place(mk('img', 'bigspark', this.fxLayer), 905 - 170, 535 - 170, 340, 340);
+    const cx = this.shatterAt.x, cy = this.shatterAt.y;
+    const sp = place(mk('img', 'bigspark', this.fxLayer), this.castAt.x - 170, this.castAt.y - 170, 340, 340);
     sp.src = ASSET.spark;
     sp.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1.6)', opacity: 0 }],
                { duration: 1000, easing: 'ease-out', fill: 'forwards' }).onfinish = () => sp.remove();
@@ -285,11 +298,12 @@ function naiveSteps(text, pat) {
 
 const scene3 = {
   n: 2, text: 'AAAAAAAAAB', pattern: 'AAAB', auto: true,
-  x0: 40, pitch: 88, cell: 80, textY: 220, patY: 350, capY: 585, capW: 872,
+  land: { x0: 40, pitch: 88, cell: 80, textY: 220, patY: 350, capY: 585, capW: 872, table: [960, 200] },
+  port: { x0: 24, pitch: 68, cell: 60, textY: 250, patY: 360, capY: 540, capW: 672, table: [230, 650] },
   build(root) {
     this.steps = naiveSteps(this.text, this.pattern);
     mk('div', 'title', root, 'Without KMP: find <b>AAAB</b> in <b>AAAAAAAAAB</b>');
-    const box = place(mk('div', 'tbox', root), 960, 200);
+    const box = place(mk('div', 'tbox', root), ...this.table);
     buildIter(this, box, 'Without KMP', 'With KMP', kmpIterations(this.text, this.pattern));
   },
   update() {},
@@ -328,7 +342,9 @@ function lineChart(parent, { xMax, yMax, xStep, yStep, xLabel, yLabel, series })
     mk('div', 'legend', wrap, series.map(se => `<span><i style="background:${se.color}"></i>${se.name}</span>`).join(''));
   const tip = mk('div', 'tip', wrap);
   const svg = wrap.querySelector('svg'), xh = svg.querySelector('.xhair'), dots = svg.querySelectorAll('.hdot');
-  svg.querySelector('.hit').addEventListener('mousemove', e => {
+  // pointer events: mouse hover on desktop, touch-and-drag on phones
+  const hit = svg.querySelector('.hit');
+  const readout = e => {
     const r = svg.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width * W;
     const xv = Math.max(0, Math.min(xMax, Math.round((px - L) / pw * xMax)));
@@ -337,9 +353,15 @@ function lineChart(parent, { xMax, yMax, xStep, yStep, xLabel, yLabel, series })
       d.setAttribute('cx', X(xv)); d.setAttribute('cy', Y(y)); d.style.opacity = y <= yMax ? 1 : 0; });
     tip.innerHTML = `<b>${xLabel.split(' (')[0]} = ${xv}</b>` +
       series.map(se => `<div><i style="background:${se.color}"></i>${se.name}: <b>${se.f(xv)}</b></div>`).join('');
-    tip.style.left = (X(xv) + 14) + 'px'; tip.style.top = '24px'; tip.style.opacity = 1;
-  });
-  svg.querySelector('.hit').addEventListener('mouseleave', () => {
+    // keep the tooltip inside the chart: right of the line on the left half, left of it on the right half
+    const flip = xv > xMax / 2;
+    tip.style.left = flip ? 'auto' : (X(xv) + 14) + 'px';
+    tip.style.right = flip ? (W - X(xv) + 14) + 'px' : 'auto';
+    tip.style.top = '24px'; tip.style.opacity = 1;
+  };
+  hit.addEventListener('pointermove', readout);
+  hit.addEventListener('pointerdown', readout);
+  hit.addEventListener('pointerleave', () => {
     xh.style.opacity = 0; tip.style.opacity = 0; dots.forEach(d => { d.style.opacity = 0; });
   });
   return wrap;
@@ -347,18 +369,20 @@ function lineChart(parent, { xMax, yMax, xStep, yStep, xLabel, yLabel, series })
 
 const scene4 = {
   n: 3, static: true, steps: [{}],
+  land: { timeAt: [40, 96], spaceAt: [660, 96] },  // side by side
+  port: { timeAt: [70, 90], spaceAt: [70, 680] },  // stacked
   build(root) {
     mk('div', 'title', root, 'KMP complexity &nbsp;·&nbsp; <span class="sub">n = text length, m = pattern length</span>');
     const M = 5;
     const left = place(mk('div', 'cx', root,
       `<div class="big">Time: <b style="color:${KMP_BLUE}">O(n + m)</b></div>
-       <div class="why">KMP never moves i back, so each letter is read about once.</div>`), 40, 96);
+       <div class="why">KMP never moves i back, so each letter is read about once.</div>`), ...this.timeAt);
     lineChart(left, { xMax: 50, yMax: 250, xStep: 10, yStep: 50, xLabel: `text length n (pattern m = ${M})`, yLabel: 'iterations',
       series: [{ name: 'With KMP', color: KMP_BLUE, f: n => n + M },
                { name: 'Without KMP', color: BRUTE_ORANGE, f: n => n * M }] });
     const right = place(mk('div', 'cx', root,
       `<div class="big">Space: <b style="color:${KMP_BLUE}">O(m)</b></div>
-       <div class="why">Only the LPS table is stored: one number per pattern letter.</div>`), 660, 96);
+       <div class="why">Only the LPS table is stored: one number per pattern letter.</div>`), ...this.spaceAt);
     lineChart(right, { xMax: 50, yMax: 50, xStep: 10, yStep: 10, xLabel: 'pattern length m', yLabel: 'memory (LPS cells)',
       series: [{ name: 'LPS table', color: KMP_BLUE, f: m => m }] });
     this.charts = [...root.querySelectorAll('.chart')];
@@ -389,12 +413,15 @@ function buildTable(sc, root, x, y, dark) {
 }
 
 function buildScene(sc) {
+  applyLayout(sc);
   const root = sc.root = mk('div', 'scene', stage);
   root.id = 'sc' + sc.n;
   sc.timers = [];
   sc.lpsRows = [];
+  sc.live = null;
+  sc.fxLayer = null;
   sc.build(root);
-  sc.pos = 0;
+  sc.pos = sc.pos || 0;
   if (sc.static) return;
   const { x0, pitch, cell, textY, patY } = sc;
 
@@ -508,15 +535,41 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
 });
 
+// Swipe left / right on the animation = Next / Back (phones and tablets)
 const wrap = document.getElementById('stageWrap');
+let swipe = null;
+wrap.addEventListener('touchstart', e => { const t = e.touches[0]; swipe = { x: t.clientX, y: t.clientY }; }, { passive: true });
+wrap.addEventListener('touchend', e => {
+  if (!swipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : back)();
+});
+
+// Fit the stage into the space between the bars. Pick the portrait layout when it would be clearly bigger.
+const toolbar = document.getElementById('toolbar');
+const controls = document.querySelector('#toolbar .controls');
 function fit() {
-  const s = Math.min((innerWidth - 32) / W, (innerHeight - 56 - 32) / H);
-  wrap.style.width = W * s + 'px';
-  wrap.style.height = H * s + 'px';
+  const fixedBottom = getComputedStyle(controls).position === 'fixed';
+  const pad = innerWidth < 900 || innerHeight < 600 ? 8 : 32;
+  const aw = innerWidth - pad;
+  const ah = innerHeight - toolbar.offsetHeight - (fixedBottom ? controls.offsetHeight : 0) - pad;
+  const portrait = Math.min(aw / 720, ah / 1280) > 1.15 * Math.min(aw / 1280, ah / 720);
+  if (portrait !== PORTRAIT || !scenes[0].root) {
+    PORTRAIT = portrait;
+    [SW, SH] = PORTRAIT ? [720, 1280] : [1280, 720];
+    stage.style.width = SW + 'px';
+    stage.style.height = SH + 'px';
+    stage.innerHTML = '';
+    scenes.forEach(buildScene);
+    show(false);
+  }
+  const s = Math.min(aw / SW, ah / SH);
+  wrap.style.width = SW * s + 'px';
+  wrap.style.height = SH * s + 'px';
+  wrap.style.marginTop = (pad / 2) + 'px';
   stage.style.transform = `scale(${s})`;
 }
 addEventListener('resize', fit);
+addEventListener('orientationchange', () => setTimeout(fit, 200));
 fit();
-
-scenes.forEach(buildScene);
-show(false);

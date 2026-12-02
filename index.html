@@ -2,23 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
   <title>KMP Algorithm Animations</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="toolbar">
-    <div class="group">
-      <button class="scene-btn active" data-scene="0">1 · Standard KMP</button>
-      <button class="scene-btn" data-scene="1">2 · Harry Potter: Finding the Spell</button>
-      <button class="scene-btn" data-scene="2">3 · Without KMP</button>
-      <button class="scene-btn" data-scene="3">4 · Complexity</button>
+    <div class="group tabs">
+      <button class="scene-btn active" data-scene="0"><span class="long">1 · Standard KMP</span><span class="short">KMP</span></button>
+      <button class="scene-btn" data-scene="1"><span class="long">2 · Harry Potter: Finding the Spell</span><span class="short">Harry</span></button>
+      <button class="scene-btn" data-scene="2"><span class="long">3 · Without KMP</span><span class="short">No KMP</span></button>
+      <button class="scene-btn" data-scene="3"><span class="long">4 · Complexity</span><span class="short">Big-O</span></button>
     </div>
-    <div class="group">
-      <button id="back">◀ Back</button>
+    <div class="group controls">
+      <button id="back" aria-label="Back">◀<span class="word"> Back</span></button>
       <span id="stepLbl"></span>
-      <button id="next" class="primary">Next ▶</button>
-      <button id="restart">↺ Restart</button>
+      <button id="next" class="primary" aria-label="Next"><span class="word">Next </span>▶</button>
+      <button id="restart" aria-label="Restart">↺<span class="long"> Restart</span></button>
     </div>
   </div>
   <div id="stageWrap"><div id="stage"></div></div>
