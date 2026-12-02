@@ -1,0 +1,4 @@
+.DS_Store
+# compiled C output
+kmp
+*.dSYM/
